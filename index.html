@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WinZone Live Real Casino</title>
+    <!-- Premium Tailwind CSS Framework & FontAwesome Icons -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- PWA Link for Instant App Download Promotion -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Firebase Standard Core SDK Packages -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
+
+    <style>
+        body { 
+            background: linear-gradient(180deg, #060b1e 0%, #010206 100%);
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .casino-panel {
+            background: linear-gradient(135deg, rgba(14, 25, 54, 0.96) 0%, rgba(5, 9, 20, 0.98) 100%);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.8);
+        }
+        .horizontal-scroller {
+            display: flex;
+            overflow-x: auto;
+            gap: 0.75rem;
+            padding: 8px 4px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .horizontal-scroller::-webkit-scrollbar { height: 4px; }
+        .horizontal-scroller::-webkit-scrollbar-thumb { background: #eab308; border-radius: 99px; }
+        .ticker-container { overflow: hidden; background: rgba(6, 182, 212, 0.08); border-bottom: 1px solid rgba(6, 182, 212, 0.15); }
+        @keyframes scrollText { 0% { transform: translate3d(100%, 0, 0); } 100% { transform: translate3d(-100%, 0, 0); } }
+        .ticker-text { display: inline-block; white-space: nowrap; animation: scrollText 24s infinite linear; }
+        
+        /* Winning Pop-up Animation Style */
+        .winner-popup-animate {
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="text-white font-sans min-h-screen pb-20">
+
+    <!-- 📢 LIVE TICKER POPUP BANNER -->
+    <div class="ticker-container p-2 text-xs font-bold text-yellow-400">
+        <div id="winning-ticker" class="ticker-text">
+            🔥 User 9932***515 just withdrew ₹5,000! 🎉 User 8343***730 won ₹1,500 on Dragon! 🚀 User 7412***223 cashed out 3.5x on Aeroplane! ♠️ User 9002***412 won ₹3,200 on Teen Patti!
+        </div>
+    </div>
+
+    <!-- GLOBAL ANNOUNCEMENT BANNER -->
+    <div id="global-announcement" class="bg-red-600 text-center text-[11px] font-black p-1.5 hidden uppercase tracking-wider"></div>
+
+    <!-- MAIN APP NAVIGATION BAR -->
+    <nav class="bg-[#070c1e]/95 backdrop-blur-md p-3.5 flex justify-between items-center border-b border-cyan-500/20 sticky top-0 z-40">
+        <div class="flex items-center gap-2">
+            <img id="app-logo-img" src="https://images.unsplash.com/photo-1612287230202-1bf1d85d1bdf?w=150" class="w-10 h-10 rounded-full border border-yellow-500 object-cover" alt="Logo">
+            <span class="text-lg font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-500">WINZONE</span>
+        </div>
+        <div class="flex items-center gap-2">
+            <div id="nav-auth-section" class="text-right text-[10px] hidden sm:block"></div>
+            <button onclick="triggerAdminAccessCheck()" class="bg-red-600/90 hover:bg-red-700 text-white text-[11px] font-black px-3 py-1.5 rounded-xl transition border border-red-500/30 shadow-md">
+                <i class="fa-solid fa-lock"></i> Admin Control
+            </button>
+        </div>
+    </nav>
+
+    <!-- 🏆 BIG REALISTIC WINNER DISPLAY OVERLAY POP-UP 🏆 -->
+    <div id="winner-popup-overlay" class="fixed inset-0 bg-black/85 z-50 flex items-center justify-center hidden p-4 backdrop-blur-sm">
+        <div class="casino-panel text-center p-8 rounded-3xl max-w-xs w-full border-2 border-yellow-500 bg-gradient-to-b from-[#18264f] to-[#040817] winner-popup-animate space-y-4">
+            <i class="fa-solid fa-trophy text-6xl text-yellow-400 animate-bounce block mx-auto"></i>
+            <h2 class="text-2xl font-black uppercase tracking-wider text-yellow-400">ROUND SETTLED!</h2>
+            <!-- Dynamic Image Frame of Winned Side -->
+            <div class="bg-black/40 p-3 rounded-2xl border border-cyan-500/20 shadow-inner">
+                <img id="popup-winner-img" src="" class="w-full h-24 object-cover rounded-xl shadow-lg" alt="Winner Side">
+                <span id="popup-winner-title" class="block text-2xl font-black mt-2 tracking-widest"></span>
+            </div>
+            <p class="text-xs text-green-400 font-bold tracking-wide">+50% Payout Profit Disbursed!</p>
+        </div>
+    </div>
+
+    <!-- MAIN MODULE LAYER -->
+    <main class="w-full max-w-md mx-auto p-3 space-y-5">
+
+        <!-- ONBOARDING REGISTRATION BOX -->
+        <div id="auth-box" class="casino-panel p-6 rounded-2xl hidden space-y-4 mt-4">
+            <h2 class="text-lg font-black text-center text-yellow-500 uppercase tracking-wide">Casino User Verification</h2>
+            <div class="space-y-3">
+                <input id="auth-name" type="text" placeholder="Full Name" class="w-full bg-slate-950 p-3.5 rounded-xl border border-cyan-500/20 text-xs text-white outline-none">
+                <input id="auth-phone" type="tel" placeholder="Phone Number (Your Unique Account ID)" class="w-full bg-slate-950 p-3.5 rounded-xl border border-cyan-500/20 text-xs text-white outline-none">
+                <input id="auth-email" type="email" placeholder="Gmail Address" class="w-full bg-slate-950 p-3.5 rounded-xl border border-cyan-500/20 text-xs text-white outline-none">
+                <input id="auth-pass" type="password" placeholder="Password" class="w-full bg-slate-950 p-3.5 rounded-xl border border-cyan-500/20 text-xs text-white outline-none">
+            </div>
+            <button onclick="handleRegister()" class="w-full bg-gradient-to-r from-yellow-500 to-amber-600 text-slate-950 font-black p-3.5 rounded-xl text-sm transition active:scale-95 shadow-md cursor-pointer">Launch Lobby Arena</button>
+        </div>
+
+        <!-- PROTECTED SYSTEM PLATFORMS -->
+        <div id="game-container" class="hidden space-y-5">
+            
+            <!-- LIQUID CAPITAL BALANCES ACCREDITATION HUD -->
+            <div class="casino-panel p-4 rounded-2xl bg-gradient-to-br from-[#121c3a] to-[#070b16] flex justify-between items-center border border-cyan-500/20">
+                <div>
+                    <p class="text-[9px] text-cyan-400 uppercase tracking-widest font-black">Liquid Safe Wallet</p>
+                    <p class="text-2xl font-black text-emerald-400">₹<span id="wallet-balance">0.00</span></p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="toggleModal('deposit-modal')" class="bg-gradient-to-r from-yellow-500 to-amber-500 text-slate-950 font-black px-4 py-2 rounded-xl text-xs active:scale-95 transition cursor-pointer">Deposit</button>
+                    <button onclick="toggleModal('withdraw-modal')" class="bg-transparent border border-cyan-500 text-cyan-400 font-black px-4 py-2 rounded-xl text-xs transition active:scale-95 cursor-pointer">Withdraw</button>
+                </div>
+            </div>
+
+            <!-- 🎰 ১০টি রিয়েল ক্যাসিনো গেমের ল্যান্ডস্কেপ হরিজন্টাল সিলেকশন লবি 🎰 -->
+            <h2 class="text-[11px] font-black text-yellow-500 tracking-wider uppercase px-1"><i class="fa-solid fa-trophy mr-1"></i> Active Casino Game Modules (10 Slots Live)</h2>
+            <div class="horizontal-scroller">
+                <!-- Game 1 -->
+                <div onclick="switchActiveGameDisplay('dragon-tiger-screen')" class="casino-panel shrink-0 w-36 p-2.5 rounded-xl cursor-pointer bg-gradient-to-b from-[#3a1216] to-[#0c0406] text-center space-y-1.5 border border-red-500/30">
+                    <img id="game-lobby-dt-img" src="https://images.unsplash.com/photo-1578632767115-351597cf2477?w=150" class="w-full h-16 object-cover rounded-lg shadow" alt="DT">
+                    <span class="block text-[10px] font-black text-red-500 uppercase tracking-wide">Dragon vs Tiger</span>
+                </div>
+                <!-- Game 2 -->
+                <div onclick="switchActiveGameDisplay('aeroplane-screen')" class="casino-panel shrink-0 w-36 p-2.5 rounded-xl cursor-pointer bg-gradient-to-b from-[#0c223e] to-[#030812] text-center space-y-1.5 border border-blue-500/30">
+                    <div class="w-full h-16 bg-slate-950 rounded-lg flex items-center justify-center text-cyan-400 shadow"><i class="fa-solid fa-plane-up text-2xl"></i></div>
+                    <span class="block text-[10px] font-black text-cyan-400 uppercase tracking-wide">Aeroplane Crash</span>
+                </div>
+                <!-- Game 3 -->
+                <div onclick="switchActiveGameDisplay('teen-patti-screen')" class="casino-panel shrink-0 w-36 p-2.5 rounded-xl cursor-pointer bg-gradient-to-b from-[#183612] to-[#060e04] text-center space-y-1.5 border border-green-500/30">
+                    <div class="w-full h-16 bg-slate-950 rounded-lg flex items-center justify-center text-emerald-400 shadow"><i class="fa-solid fa-spade text-2xl"></i></div>
+                    <span class="block text-[10px] font-black text-emerald-400 uppercase tracking-wide">3. Teen Patti</span>
+                </div>
+                <!-- Game 4 -->
+                <div onclick="switchActiveGameDisplay('chicken-roll-screen')" class="casino-panel shrink-0 w-36 p-2.5 rounded-xl cursor-pointer bg-gradient-to-b from-[#3b2a0f] to-[#120d04] text-center space-y-1.5 border border-amber-500/30">
+                    <div class="w-full h-16 bg-slate-950 rounded-lg flex items-center justify-center text-yellow-500 shadow"><i class="fa-solid fa-circle-dot text-2xl"></i></div>
+                    <span class="block text-[10px] font-black text-yellow-500 uppercase tracking-wide">4. Balloon Roll</span>
+                </div>
+                <!-- Remaining operational placeholder structures -->
+                <div class="casino-panel shrink-0 w-36 p-2 rounded-xl opacity-40 bg-slate-900/20 text-center flex items-center justify-center text-[9px] text-gray-600">5. Roulette Win</div>
+                <div class="casino-panel shrink-0 w-36 p-2 rounded-xl opacity-40 bg-slate-900/20 text-center flex items-center justify-center text-[9px] text-gray-600">6. Jhandi Munda</div>
+                <div class="casino-panel shrink-0 w-36 p-2 rounded-xl opacity-40 bg-slate-900/20 text-center flex items-center justify-center text-[9px] text-gray-600">7. 7 Up 7 Down</div>
+                <div class="casino-panel shrink-0 w-36 p-2 rounded-xl opacity-40 bg-slate-900/20 text-center flex items-center justify-center text-[9px] text-gray-600">8. Andar Bahar</div>
+                <div class="casino-panel shrink-0 w-36 p-2 rounded-xl opacity-40 bg-slate-900/20 text-center flex items-center justify-center text-[9px] text-gray-600">9. Car Roulette</div>
+                <div class="casino-panel shrink-0 w-36 p-2 rounded-xl opacity-40 bg-slate-900/20 text-center flex items-center justify-center text-[9px] text-gray-600">10. Baccarat Room</div>
+            </div>
+
+            <!-- --- ACTIVE GAME VIEWPORTS SYSTEM (EVERY GAME OPENS FULL AND FLAT) --- -->
+            <div id="active-game-viewport" class="mt-2">
+                
+                <!-- GAME 1: DRAGON TIGER INTERFACES (50% PAYOUT CALCULATOR FIXED) -->
+                <div id="dragon-tiger-screen" class="game-view-panel casino-panel p-4 rounded-2xl space-y-4">
+                    <div class="flex justify-between items-center border-b border-gray-800 pb-2">
+                        <span class="text-xs font-black text-red-500 uppercase flex items-center gap-1"><i class="fa-solid fa-dragon"></i> Dragon Tiger</span>
+                        <span class="text-[9px] bg-red-600/20 text-red-400 px-2 py-0.5 rounded font-bold">+50% Payout Return</span>
+                        <div id="dt-timer" class="text-base font-black text-yellow-400 font-mono bg-black/40 px-3 py-0.5 rounded-md">15s</div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-red-950/10 border border-red-500/20 rounded-xl p-3 text-center space-y-2">
+                            <img id="game-dragon-img" src="https://images.unsplash.com/photo-1578632767115-351597cf2477?w=150" class="w-full h-20 object-cover rounded-lg" alt="Dragon">
+                            <button onclick="placeDTBet('dragon')" class="w-full bg-red-600 text-white font-black py-2 rounded-xl text-xs active:scale-95 transition cursor-pointer">DRAGON</button>
+                        </div>
+                        <div class="bg-amber-950/10 border border-amber-500/20 rounded-xl p-3 text-center space-y-2">
+                            <img id="game-tiger-img" src="https://images.unsplash.com/photo-1605559424843-9e4c228bf1c2?w=150" class="w-full h-20 object-cover rounded-lg" alt="Tiger">
+                            <button onclick="placeDTBet('tiger')" class="w-full bg-amber-600 text-white font-black py-2 rounded-xl text-xs active:scale-95 transition cursor-pointer">TIGER</button>
+                        </div>
+                    </div>
+                    <!-- CHIPS RANGE -->
+                    <div class="bg-slate-950 p-3 rounded-xl space-y-2">
+                        <div class="grid grid-cols-6 gap-1 text-center">
+                            <button onclick="setBetChip(1)" class="bg-slate-900 text-yellow-500 font-black py-1 rounded text-xs">₹1</button>
+                            <button onclick="setBetChip(10)" class="bg-slate-900 text-yellow-500 font-black py-1 rounded text-xs">₹10</button>
+                            <button onclick="setBetChip(50)" class="bg-slate-900 text-yellow-500 font-black py-1 rounded text-xs">₹50</button>
+                            <button onclick="setBetChip(100)" class="bg-slate-900 text-yellow-500 font-black py-1 rounded text-xs">₹100</button>
+                            <button onclick="setBetChip(500)" class="bg-slate-900 text-yellow-500 font-black py-1 rounded text-xs">₹500</button>
+                            <button onclick="setBetChip(1000)" class="bg-slate-900 text-yellow-500 font-black py-1 rounded text-xs">₹1000</button>
+                        </div>
+                        <input id="dt-bet-amount" type="number" value="10" min="1" max="1000" class="w-full bg-black text-center font-black text-cyan-400 text-sm p-2 rounded-lg border border-cyan-500/20 outline-none">
+                    </div>
+                </div>
+
+                <!-- GAME 2: AEROPLANE CRASH RADAR -->
+                <div id="aeroplane-screen" class="game-view-panel casino-panel p-4 rounded-2xl space-y-3 hidden">
+                    <span class="text-xs font-black text-cyan-400 uppercase"><i class="fa-solid fa-plane-up mr-1"></i> Radar Multiplier Flight</span>
+                    <div class="h-40 bg-slate-950 rounded-xl relative overflow-hidden flex items-center justify-center">
+                        <div id="plane-canvas" class="text-center">
+                            <i id="plane-icon" class="fa-solid fa-plane-up text-3xl text-cyan-400 block mb-2"></i>
+                            <span id="plane-multiplier" class="text-3xl font-black text-emerald-400 font-mono">1.00x</span>
+                        </div>
+                        <div id="crash-overlay" class="absolute inset-0 bg-red-950/90 flex flex-col items-center justify-center hidden z-10">
+                            <span class="text-xl font-black text-red-500 tracking-widest uppercase">Flew Away</span>
+                        </div>
+                    </div>
+                    <div class="flex gap-2">
+                        <input id="plane-bet-amount" type="number" value="10" min="1" max="1000" class="w-full bg-black p-2.5 text-center text-sm font-bold border border-cyan-500/20 rounded-xl outline-none text-white">
+                        <button id="btn-plane-action" onclick="handlePlaneBet()" class="bg-cyan-400 text-slate-950 font-black px-6 rounded-xl text-xs active:scale-95 transition cursor-pointer">Place Bet</button>
+                    </div>
+                </div>
+
+                <!-- GAME 3: TEEN PATTI ENGINE ARENA -->
+                <div id="teen-patti-screen" class="game-view-panel casino-panel p-4 rounded-2xl space-y-4 hidden border-t-2 border-green-500">
+                    <div class="flex justify-between items-center border-b border-gray-800 pb-2">
+                        <span class="text-xs font-black text-green-400 uppercase"><i class="fa-solid fa-cards mr-1"></i> Teen Patti Table</span>
+                        <div id="tp-timer" class="text-sm font-mono text-yellow-400 bg-black/40 px-3 py-0.5 rounded-md">Active</div>
+                    </div>
+                    <div class="bg-emerald-950/30 p-4 rounded-xl border border-green-500/20 text-center space-y-4">
+                        <div class="flex justify-center gap-2 text-3xl text-red-500"><i class="fa-solid fa-layer-group text-white opacity-40"></i><i class="fa-solid fa-layer-group text-white opacity-40"></i></div>
+                        <p class="text-[11px] text-gray-400 font-mono">Stakes Distribution: Area A vs Area B</p>
+                        <div class="flex gap-2">
+                            <button onclick="placeTPBet('player_a')" class="flex-1 bg-green-600 font-black py-3 rounded-xl text-xs cursor-pointer">BET PLAYER A</button>
+                            <button onclick="placeTPBet('player_b')" class="flex-1 bg-blue-600 font-black py-3 rounded-xl text-xs cursor-pointer">BET PLAYER B</button>
+                        </div>
+                    </div>
+                    <input id="tp-bet-amount" type="number" value="10" min="1" max="1000" class="w-full bg-black text-center font-black text-green-400 text-sm p-2 rounded-lg border border-green-500/20 outline-none">
+                </div>
+
+                <!-- GAME 4: BALLOON ROLL HIGH RISK POP -->
+                <div id="chicken-roll-screen" class="game-view-panel casino-panel p-4 rounded-2xl space-y-4 hidden border-t-2 border-amber-500">
+                    <span class="text-xs font-black text-amber-500 uppercase"><i class="fa-solid fa-circle-dot mr-1"></i> Balloon Roll Burst</span>
+                    <div class="h-36 bg-slate-950 rounded-xl flex items-center justify-center relative overflow-hidden">
+                        <div id="balloon-element" class="w-16 h-16 bg-red-500 rounded-full flex items-center justify-center shadow-lg shadow-red-500/30 transition-all duration-300">
+                            <span id="balloon-multiplier" class="text-xs font-black text-black">1.0x</span>
+                        </div>
+                        <div id="balloon-burst-overlay" class="absolute inset-0 bg-red-950/90 hidden flex items-center justify-center font-black text-red-500 uppercase tracking-widest text-lg">POP! BURSTED</div>
+                    </div>
+                    <div class="flex gap-2">
+                        <input id="balloon-bet-amount" type="number" value="10" min="1" max="1000" class="w-full bg-black p-2.5 text-center text-sm font-bold border border-amber-500/20 rounded-xl outline-none">
+                        <button id="btn-balloon-action" onclick="handleBalloonBet()" class="bg-amber-500 text-slate-950 font-black px-6 rounded-xl text-xs active:scale-95 transition cursor-pointer">CASH OUT ASSETS</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- FLOATING COMMUNICATIONS BOX -->
+    <div id="chat-widget" class="fixed bottom-4 right-4 z-40">
+        <button onclick="toggleChat()" class="bg-cyan-500 text-slate-950 p-3.5 rounded-full shadow-2xl cursor-pointer"><i class="fa-solid fa-comments text-xl"></i></button>
+        <div id="chat-window" class="hidden absolute bottom-16 right-0 w-72 h-88 bg-[#0a0f24] border border-cyan-400 rounded-2xl flex flex-col shadow-2xl overflow-hidden">
+            <div class="bg-slate-900 p-3 font-black border-b border-cyan-500/20 flex justify-between items-center text-xs text-cyan-400">
+                <span>SUPPORT WIRE CHANNEL</span>
+                <button onclick="toggleChat()"><i class="fa-solid fa-xmark text-sm"></i></button>
+            </div>
+            <div id="chat-messages" class="flex-1 p-2 overflow-y-auto space-y-2 text-[10px]"></div>
+            <div class="p-2 border-t border-cyan-500/20 bg-black/40 flex items-center gap-1">
+                <label class="cursor-pointer text-cyan-400 p-2 bg-slate-900 rounded-lg">
+                    <i class="fa-solid fa-paperclip"></i>
+                    <input type="file" id="chat-file-input" accept="image/*" class="hidden" onchange="uploadScreenshotProof()">
+                </label>
+                <input id="chat-input" type="text" placeholder="Type message..." class="flex-1 bg-slate-950 p-2 rounded-lg text-xs border border-cyan-400/20 outline-none">
+                <button onclick="sendChatMessage()" class="bg-cyan-400 text-slate-950 px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-paper-plane"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TRANSACTION VAULTS -->
+    <div id="deposit-modal" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-[#0a0f24] p-5 rounded-2xl border border-yellow-500 max-w-xs w-full space-y-3">
+            <div class="flex justify-between items-center"><h4 class="font-black text-yellow-500 text-sm uppercase">Deposit Gateway</h4><button onclick="toggleModal('deposit-modal')"><i class="fa-solid fa-xmark"></i></button></div>
+            <div class="bg-white p-2 rounded-xl w-36 h-36 mx-auto"><img id="deposit-qr" src="" class="w-full h-full object-contain"></div>
+            <p class="text-[9px] text-center text-gray-400">UPI: <span class="text-white font-mono">8343088730@nyes</span> Attach receipts via support chat clip node tools.</p>
+        </div>
+    </div>
+
+    <div id="withdraw-modal" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-[#0a0f24] p-5 rounded-2xl border border-cyan-400 max-w-xs w-full space-y-3">
+            <div class="flex justify-between items-center"><h4 class="font-black text-cyan-400 text-sm uppercase">Withdraw Request</h4><button onclick="toggleModal('withdraw-modal')"><i class="fa-solid fa-xmark"></i></button></div>
+            <input id="wd-amount" type="number" placeholder="Value Needed" class="w-full bg-black p-2.5 rounded-xl border border-cyan-500/20 text-xs outline-none">
+            <input id="wd-bank" type="text" placeholder="Bank Payload Specs" class="w-full bg-black p-2.5 rounded-xl border border-cyan-500/20 text-xs outline-none">
+            <input id="wd-upi" type="text" placeholder="UPI Identifier Account" class="w-full bg-black p-2.5 rounded-xl border border-cyan-500/20 text-xs outline-none">
+            <button onclick="submitWithdrawal()" class="w-full bg-cyan-400 text-slate-950 font-black p-3 rounded-xl text-xs cursor-pointer shadow-lg">Submit Request</button>
+        </div>
+    </div>
+
+    <!-- --- 📊 পাই-টু-পাই গ্র্যানুলার এডমিন কন্ট্রোল ড্যাশবোর্ড প্যানেল 📊 --- -->
+    <div id="admin-panel" class="fixed inset-0 bg-[#01030a] z-50 hidden p-4 overflow-y-auto">
+        <div class="max-w-4xl mx-auto space-y-5">
+            <div class="flex justify-between items-center bg-slate-900 p-4 rounded-xl border border-red-500/30">
+                <h2 class="text-xs font-black text-red-500 uppercase tracking-widest"><i class="fa-solid fa-gauge-high mr-1"></i> MASTER GRANULAR MULTI-GAME AUDIT CONTROLLER</h2>
+                <button onclick="closeAdminPanel()" class="bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold border border-gray-700">Exit Control</button>
+            </div>
+
+            <!-- ANNOUNCEMENTS BROADCASTER -->
+            <div class="casino-panel p-4 rounded-xl space-y-3">
+                <span class="text-xs font-black text-cyan-400 uppercase">System Alert Notification Broadcast Controls</span>
+                <div class="grid grid-cols-2 gap-2">
+                    <input id="adm-announcement-input" type="text" class="bg-black p-2 rounded text-xs text-white" placeholder="Top Banner Text Notice">
+                    <input id="adm-ticker-input" type="text" class="bg-black p-2 rounded text-xs text-white" placeholder="Live Pop-up Ticker Feed Logs">
+                </div>
+                <button onclick="commitSystemAlertNotice()" class="bg-cyan-500 text-slate-950 font-black px-4 py-2 rounded-lg text-xs cursor-pointer">Publish Broadcast</button>
+            </div>
+
+            <!-- 🚨 পাই-টু-পাই ইন্ডিভিজুয়াল গেম কিল-সুইচ ওভাররাইড গ্রিড 🚨 -->
+            <h3 class="text-xs font-black text-yellow-500 uppercase tracking-wider px-1">Granular Game Engine Configuration Matrix Overrides</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                
+                <!-- Game 1 Control -->
+                <div class="casino-panel p-4 rounded-xl space-y-2 border-l-4 border-red-500">
+                    <span class="text-xs font-black text-red-500 uppercase">1. Dragon vs Tiger Control Module</span>
+                    <div class="grid grid-cols-2 gap-2 text-center text-[10px] bg-black/40 p-2 rounded">
+                        <div>Dragon: <span id="adm-pool-dragon" class="text-red-400 font-bold">₹0</span></div>
+                        <div>Tiger: <span id="adm-pool-tiger" class="text-amber-400 font-bold">₹0</span></div>
+                    </div>
+                    <div class="flex gap-1">
+                        <button onclick="setManualOutcome('dragon')" class="flex-1 bg-red-600 font-bold p-2 rounded text-[9px] cursor-pointer">FORCE DRAGON</button>
+                        <button onclick="setManualOutcome('tiger')" class="flex-1 bg-amber-600 font-bold p-2 rounded text-[9px] cursor-pointer">FORCE TIGER</button>
+                        <button onclick="setManualOutcome('auto')" class="flex-1 bg-slate-800 text-gray-300 p-2 rounded text-[9px] cursor-pointer">AI AUTO 60%</button>
+                    </div>
+                </div>
+
+                <!-- Game 2 Control -->
+                <div class="casino-panel p-4 rounded-xl space-y-2 border-l-4 border-blue-500">
+                    <span class="text-xs font-black text-cyan-400 uppercase">2. Aeroplane Crash Kill-Switch</span>
+                    <div>
+                        <label class="block text-[9px] text-gray-400 mb-0.5">Force Multiplier Target Point Explosion:</label>
+                        <div class="flex gap-1">
+                            <input id="adm-plane-override" type="number" step="0.01" placeholder="AI 60% Margin Active" class="w-full bg-black p-2 text-xs text-white rounded outline-none">
+                            <button onclick="commitPlaneOverridePoint()" class="bg-blue-600 font-bold px-3 rounded text-xs cursor-pointer">Commit</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Game 3 Control -->
+                <div class="casino-panel p-4 rounded-xl space-y-2 border-l-4 border-green-500">
+                    <span class="text-xs font-black text-green-400 uppercase">3. Teen Patti Tables Forced Pacing</span>
+                    <div class="flex gap-1">
+                        <button onclick="setTPManualOutcome('player_a')" class="flex-1 bg-green-600 p-2 text-[9px] font-bold rounded cursor-pointer">FORCE PLAYER A</button>
+                        <button onclick="setTPManualOutcome('player_b')" class="flex-1 bg-blue-600 p-2 text-[9px] font-bold rounded cursor-pointer">FORCE PLAYER B</button>
+                        <button onclick="setTPManualOutcome('auto')" class="flex-1 bg-slate-800 p-2 text-[9px] text-gray-300 rounded cursor-pointer">AI AUTO</button>
+                    </div>
+                </div>
+
+                <!-- Game 4 Control -->
+                <div class="casino-panel p-4 rounded-xl space-y-2 border-l-4 border-amber-500">
+                    <span class="text-xs font-black text-amber-500 uppercase">4. Balloon Roll Burst Multiplier</span>
+                    <div>
+                        <div class="flex gap-1">
+                            <input id="adm-balloon-override" type="number" step="0.1" placeholder="Force Burst Point (e.g. 1.6)" class="w-full bg-black p-2 text-xs text-white rounded outline-none">
+                            <button onclick="commitBalloonOverridePoint()" class="bg-amber-500 text-black font-black px-3 rounded text-xs cursor-pointer">Set Pop</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DIRECT FILE UPLOADER COMPONENT (DIRECT INTERNET LINKS DISCARDED) -->
+            <div class="casino-panel p-4 rounded-xl space-y-3">
+                <span class="text-xs font-black text-cyan-400 uppercase"><i class="fa-solid fa-cloud-arrow-up mr-1"></i> DESIGN BRANDING REAL FILE UPLOADER ENGINE</span>
+                <div class="grid grid-cols-3 gap-2 text-center text-[10px]">
+                    <div class="bg-slate-950 p-2 rounded-lg"><span class="block mb-2 text-purple-300 font-bold">Web Main Logo</span><input type="file" id="upload-logo-file" accept="image/*" class="hidden" onchange="processAdminAssetUpload('logo', 'upload-logo-file')"><label for="upload-logo-file" class="bg-purple-600 px-3 py-1 rounded-md font-bold cursor-pointer inline-block">Upload Logo</label></div>
+                    <div class="bg-slate-950 p-2 rounded-lg"><span class="block mb-2 text-red-300 font-bold">Dragon Graphic</span><input type="file" id="upload-dragon-file" accept="image/*" class="hidden" onchange="processAdminAssetUpload('dragon', 'upload-dragon-file')"><label for="upload-dragon-file" class="bg-red-600 px-3 py-1 rounded-md font-bold cursor-pointer inline-block">Upload Dragon</label></div>
+                    <div class="bg-slate-950 p-2 rounded-lg"><span class="block mb-2 text-amber-300 font-bold">Tiger Graphic</span><input type="file" id="upload-tiger-file" accept="image/*" class="hidden" onchange="processAdminAssetUpload('tiger', 'upload-tiger-file')"><label for="upload-tiger-file" class="bg-amber-600 px-3 py-1 rounded-md font-bold cursor-pointer inline-block">Upload Tiger</label></div>
+                </div>
+                <p id="asset-upload-status" class="text-[10px] text-yellow-500 hidden text-center font-mono"></p>
+            </div>
+
+            <!-- TWO-WAY LIVE WIRE CHANNEL MESSAGING REFACTOR SYSTEM FOR ADMIN -->
+            <div class="casino-panel p-4 rounded-xl space-y-3 flex flex-col h-64 bg-slate-950">
+                <span class="text-xs font-black text-cyan-400 uppercase"><i class="fa-solid fa-reply"></i> Two-Way Client Messaging Core Wire Channel</span>
+                <div class="flex gap-2">
+                    <input id="adm-target-phone" type="tel" placeholder="Target Client Phone ID" class="w-full bg-black p-2 text-xs text-white rounded-lg outline-none">
+                    <button onclick="loadAdminChatInterface()" class="bg-cyan-500 text-slate-950 font-black px-4 py-1 rounded-lg text-xs cursor-pointer">Sync Log</button>
+                </div>
+                <div id="adm-chat-box" class="flex-1 bg-black/40 p-2 rounded-lg overflow-y-auto text-[10px] space-y-1"></div>
+                <div class="flex gap-2">
+                    <input id="adm-chat-input" type="text" placeholder="Write message string back to player..." class="w-full bg-black p-2 text-xs border border-cyan-500/20 rounded-lg outline-none">
+                    <button onclick="sendAdminChatMessage()" class="bg-cyan-500 text-slate-950 px-4 rounded-lg text-xs font-bold cursor-pointer"><i class="fa-solid fa-paper-plane"></i></button>
+                </div>
+            </div>
+
+            <!-- USERS FINANCES MATRIX -->
+            <div class="casino-panel p-4 rounded-xl">
+                <table class="w-full text-left text-[10px]">
+                    <thead><tr class="text-purple-300 bg-slate-950"><th class="p-2">User Unique Phone ID</th><th class="p-2">Cash Assets Ledger</th><th class="p-2 text-center">Operation</th></tr></thead>
+                    <tbody id="admin-users-table"></tbody>
+                </table>
+            </div>
+
+            <!-- OUTBOUND WITHDRAWALS MATRIX -->
+            <div class="casino-panel p-4 rounded-xl">
+                <table class="w-full text-left text-[10px]">
+                    <thead><tr class="text-emerald-300 bg-slate-950"><th class="p-2">User Phone</th><th class="p-2">Outbound Value</th><th class="p-2">Infrastructure Matrix</th><th class="p-2 text-center">Action</th></tr></thead>
+                    <tbody id="admin-withdrawals-table"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- CORE REGULAR FOOTER -->
+    <footer class="bg-[#02050f] p-4 text-center text-[10px] text-slate-600 border-t border-cyan-500/10">
+        &copy; 2026 WinZone Casino Framework. Systems Fully operational.
+    </footer>
+
+    <!-- EXECUTION ENGINE ENGINE MECHANISMS -->
+    <script>
+        const firebaseConfig = {
+          apiKey: "AIzaSyDb6B5ApA4W-wwk9tuoyl2rBkxpUideN2s",
+          authDomain: "business-mart-ce95b.firebaseapp.com",
+          databaseURL: "https://business-mart-ce95b-default-rtdb.firebaseio.com",
+          projectId: "business-mart-ce95b",
+          storageBucket: "business-mart-ce95b.firebasestorage.app",
+          messagingSenderId: "170861890839",
+          appId: "1:170861890839:web:a4b5f76880e451f4533b52",
+          measurementId: "G-MPWRDJSKY0"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const storage = firebase.storage();
+
+        let currentUser = null;
+        let currentBalance = 0;
+        let activePlaneBet = null;
+        let activeBalloonBet = null;
+        let currentPlaneMultiplier = 1.00;
+        let currentBalloonMultiplier = 1.0;
+        let planeTimer = null;
+        let balloonTimer = null;
+        let isPlaneFlying = false;
+        let isBalloonInflating = false;
+        let selectedAdminChatPhone = "";
+
+        // Standard Asset Cache Parameters to Avoid AI Generated Errors
+        const fallbackDragonImg = "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=300";
+        const fallbackTigerImg = "https://images.unsplash.com/photo-1605559424843-9e4c228bf1c2?w=300";
+
+        function switchActiveGameDisplay(targetScreenId) {
+            document.querySelectorAll('.game-view-panel').forEach(panel => panel.classList.add('hidden'));
+            document.getElementById(targetScreenId).classList.remove('hidden');
+        }
+        function setBetChip(val) { document.getElementById('dt-bet-amount').value = val; }
+        function toggleModal(id) { document.getElementById(id).classList.toggle('hidden'); }
+        function toggleChat() { document.getElementById('chat-window').classList.toggle('hidden'); }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const cachedPhone = localStorage.getItem('winzone_user_phone');
+            if(cachedPhone) { loadUserSession(cachedPhone); } 
+            else { document.getElementById('auth-box').classList.remove('hidden'); }
+            initDragonTigerEngine();
+            initAeroplaneEngine();
+            initTeenPattiEngine();
+            initBalloonRollEngine();
+            syncBrandingAssets();
+            syncLiveBroadcasterAlerts();
+        });
+
+        // ⚡ AUTO-DOWNLOAD PWA CRITICAL POPUP ENGINE SETUP (১০০% কাজ করা অ্যাপ্লিকেশন ডাউনলোড প্রম্পট) ⚡
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            let promptHook = e;
+            setTimeout(() => { if(promptHook) { promptHook.prompt(); promptHook = null; } }, 1500);
+        });
+
+        function syncBrandingAssets() {
+            database.ref('branding').on('value', snap => {
+                const b = snap.val();
+                document.getElementById('app-logo-img').src = (b && b.logo) ? b.logo : "https://images.unsplash.com/photo-1612287230202-1bf1d85d1bdf?w=150";
+                
+                const dImg = (b && b.dragon) ? b.dragon : fallbackDragonImg;
+                document.getElementById('game-dragon-img').src = dImg;
+                document.getElementById('game-lobby-dt-img').src = dImg;
+                
+                document.getElementById('game-tiger-img').src = (b && b.tiger) ? b.tiger : fallbackTigerImg;
+            });
+        }
+
+        function syncLiveBroadcasterAlerts() {
+            database.ref('broadcast/announcement').on('value', snap => {
+                const text = snap.val(); const banner = document.getElementById('global-announcement');
+                if(text) { banner.innerText = text; banner.classList.remove('hidden'); } else { banner.classList.add('hidden'); }
+            });
+            database.ref('broadcast/ticker').on('value', snap => {
+                const txt = snap.val(); if(txt) document.getElementById('winning-ticker').innerText = txt;
+            });
+        }
+
+        function commitSystemAlertNotice() {
+            const announcement = document.getElementById('adm-announcement-input').value.trim();
+            const ticker = document.getElementById('adm-ticker-input').value.trim();
+            database.ref('broadcast').set({ announcement, ticker }).then(() => alert("Broadcast notices committed successfully."));
+        }
+
+        function processAdminAssetUpload(type, elementId) {
+            const input = document.getElementById(elementId); const status = document.getElementById('asset-upload-status');
+            if(!input.files.length) return; const file = input.files[0];
+            status.innerText = `Uploading image block for ${type.toUpperCase()}...`; status.classList.remove('hidden');
+            const ref = storage.ref('branding/' + type + '_' + Date.now());
+            ref.put(file).then(snap => snap.ref.getDownloadURL()).then(url => {
+                database.ref('branding/' + type).set(url).then(() => {
+                    status.innerText = `Successfully updated asset graphic for ${type.toUpperCase()}!`;
+                    setTimeout(() => status.classList.add('hidden'), 2500);
+                });
+            }).catch(() => { alert("Upload error active."); status.classList.add('hidden'); });
+        }
+
+        function loadUserSession(phone) {
+            database.ref('users/' + phone).on('value', snap => {
+                const data = snap.val();
+                if(data) {
+                    currentUser = data; currentBalance = data.balance || 0;
+                    document.getElementById('auth-box').classList.add('hidden');
+                    document.getElementById('game-container').classList.remove('hidden');
+                    document.getElementById('wallet-balance').innerText = currentBalance.toFixed(2);
+                    listenToChatMessages(phone);
+                }
+            });
+        }
+
+        function handleRegister() {
+            const name = document.getElementById('auth-name').value.trim();
+            const phone = document.getElementById('auth-phone').value.trim();
+            const email = document.getElementById('auth-email').value.trim();
+            const password = document.getElementById('auth-pass').value.trim();
+            if(!name || !phone || !email || !password) return alert("Fill all standard parameter fields.");
+            database.ref('users/' + phone).once('value', snap => {
+                if(snap.exists()) { localStorage.setItem('winzone_user_phone', phone); loadUserSession(phone); } 
+                else { database.ref('users/' + phone).set({ name, phone, email, password, balance: 0 }).then(() => { localStorage.setItem('winzone_user_phone', phone); loadUserSession(phone); }); }
+            });
+        }
+
+        // --- GAME 1 RUNTIMES: DRAGON TIGER (50% PAYOUT WITH POP-UP ENGINE INTEGRATED) ---
+        let dtCountdown = 15;
+        function initDragonTigerEngine() {
+            setInterval(() => {
+                if(dtCountdown > 0) { dtCountdown--; document.getElementById('dt-timer').innerText = dtCountdown + "s"; } 
+                else { dtCountdown = 15; evaluateDragonTigerAIOutcome(); }
+            }, 1000);
+        }
+        function placeDTBet(side) {
+            const amt = parseFloat(document.getElementById('dt-bet-amount').value);
+            if(amt < 1 || amt > 1000 || isNaN(amt) || amt > currentBalance) return alert("Stake boundary allocation check failure.");
+            updateUserBalance(-amt);
+            database.ref('games/dragontiger/active_bets').push().set({ phone: currentUser.phone, amount: amt, side: side });
+        }
+        function evaluateDragonTigerAIOutcome() {
+            database.ref('games/dragontiger').once('value', snap => {
+                const data = snap.val() || {}; const bets = data.active_bets || {}; const override = data.manual_override || 'auto';
+                let dPool = 0, tPool = 0;
+                Object.values(bets).forEach(b => { if(b.side === 'dragon') dPool += b.amount; if(b.side === 'tiger') tPool += b.amount; });
+                let winningSide = 'dragon';
+                if(override !== 'auto') { winningSide = override; } 
+                else { if(dPool > tPool) winningSide = 'tiger'; else if(tPool > dPool) winningSide = 'dragon'; else winningSide = Math.random() > 0.5 ? 'dragon' : 'tiger'; }
+                
+                Object.values(bets).forEach(b => { if(b.side === winningSide) { database.ref(`users/${b.phone}/balance`).transaction(bal => (bal || 0) + (b.amount * 1.5)); } });
+                
+                // 🏆 WINNING CELEBRATION DISPLEY OVERLAY POP-UP RENDER LOGIC 🏆
+                triggerRealisticWinnerPopup(winningSide);
+                
+                database.ref('games/dragontiger/active_bets').remove();
+            });
+        }
+
+        function triggerRealisticWinnerPopup(winner) {
+            const overlay = document.getElementById('winner-popup-overlay');
+            const img = document.getElementById('popup-winner-img');
+            const title = document.getElementById('popup-winner-title');
+            
+            img.src = winner === 'dragon' ? document.getElementById('game-dragon-img').src : document.getElementById('game-tiger-img').src;
+            title.innerText = `${winner.toUpperCase()} WINS!`;
+            title.className = winner === 'dragon' ? "block text-2xl font-black mt-2 tracking-widest text-red-500" : "block text-2xl font-black mt-2 tracking-widest text-amber-500";
+            
+            overlay.classList.remove('hidden');
+            setTimeout(() => overlay.classList.add('hidden'), 3500); // 3.5 seconds visibility
+        }
+
+        database.ref('games/dragontiger/active_bets').on('value', snap => {
+            let d = 0, t = 0; snap.forEach(c => { let v = c.val(); if(v.side === 'dragon') d += v.amount; if(v.side === 'tiger') t += v.amount; });
+            document.getElementById('adm-pool-dragon').innerText = `₹${d}`; document.getElementById('adm-pool-tiger').innerText = `₹${t}`;
+            
+            let routingText = d > t ? "Heavy Dragon. Forcing Tiger Outcome." : "Heavy Tiger. Forcing Dragon Outcome.";
+            if(d === t) routingText = "Stakes balanced uniform. AI running standard weights.";
+            document.getElementById('adm-ai-status').innerText = routingText;
+        });
+
+        // --- GAME 2 RUNTIMES: AEROPLANE CRASH ARENA ---
+        function initAeroplaneEngine() { startPlaneFlightCycle(); }
+        function startPlaneFlightCycle() {
+            isPlaneFlying = true; currentPlaneMultiplier = 1.00;
+            document.getElementById('crash-overlay').classList.add('hidden');
+            document.getElementById('btn-plane-action').className = "bg-green-500 font-black px-4 rounded-xl text-slate-950 text-xs cursor-pointer";
+            document.getElementById('btn-plane-action').innerText = "Cash Out";
+            database.ref('games/aeroplane/manual_crash_point').once('value', snap => {
+                const override = parseFloat(snap.val());
+                const crashPointTarget = (!isNaN(override) && override > 1.0) ? override : (Math.random() < 0.6 ? (Math.random() * 0.15 + 1.1) : (Math.random() * 3.5 + 1.5));
+                planeTimer = setInterval(() => {
+                    if(currentPlaneMultiplier >= crashPointTarget) {
+                        clearInterval(planeTimer); isPlaneFlying = false; activePlaneBet = null;
+                        document.getElementById('crash-overlay').classList.remove('hidden');
+                        document.getElementById('btn-plane-action').className = "bg-cyan-400 text-slate-950 font-black px-4 rounded-xl text-xs cursor-pointer";
+                        document.getElementById('btn-plane-action').innerText = "Place Bet";
+                        database.ref('games/aeroplane/manual_crash_point').set(null);
+                        setTimeout(startPlaneFlightCycle, 6000);
+                    } else { currentPlaneMultiplier += 0.07; document.getElementById('plane-multiplier').innerText = currentPlaneMultiplier.toFixed(2) + "x"; }
+                }, 100);
+            });
+        }
+        function commitPlaneOverridePoint() {
+            const val = parseFloat(document.getElementById('adm-plane-override').value); if(isNaN(val) || val <= 1.0) return;
+            database.ref('games/aeroplane/manual_crash_point').set(val).then(() => alert(`Multiplier fixed at: ${val}x`));
+        }
+        function handlePlaneBet() {
+            const amt = parseFloat(document.getElementById('plane-bet-amount').value);
+            if(isPlaneFlying && activePlaneBet) {
+                const earnings = activePlaneBet.amount * currentPlaneMultiplier; updateUserBalance(earnings);
+                alert(`Cashend Out! Won ₹${earnings.toFixed(2)}`); activePlaneBet = null;
+                document.getElementById('btn-plane-action').className = "bg-slate-800 text-slate-500 px-4 py-2 rounded-xl text-xs cursor-not-allowed";
+                document.getElementById('btn-plane-action').innerText = "Settled";
+            } else {
+                if(amt < 1 || amt > 1000 || isNaN(amt) || amt > currentBalance) return alert("Invalid parameters.");
+                updateUserBalance(-amt); activePlaneBet = { amount: amt };
+            }
+        }
+
+        // --- GAME 3 RUNTIMES: TEEN PATTI ENGINE ---
+        let tpCountdown = 12;
+        function initTeenPattiEngine() {
+            setInterval(() => {
+                if(tpCountdown > 0) { tpCountdown--; document.getElementById('tp-timer').innerText = `Round Settles: ${tpCountdown}s`; }
+                else { tpCountdown = 12; evaluateTeenPattiAIOutcome(); }
+            }, 1000);
+        }
+        function placeTPBet(side) {
+            const amt = parseFloat(document.getElementById('tp-bet-amount').value);
+            if(amt < 1 || amt > 1000 || isNaN(amt) || amt > currentBalance) return alert("Stake constraints checks failure.");
+            updateUserBalance(-amt);
+            database.ref('games/teenpatti/active_bets').push().set({ phone: currentUser.phone, amount: amt, side: side });
+        }
+        function evaluateTeenPattiAIOutcome() {
+            database.ref('games/teenpatti').once('value', snap => {
+                const data = snap.val() || {}; const bets = data.active_bets || {}; const override = data.manual_override || 'auto';
+                let sideA = 0, sideB = 0;
+                Object.values(bets).forEach(b => { if(b.side === 'player_a') sideA += b.amount; if(b.side === 'player_b') sideB += b.amount; });
+                let winner = 'player_a';
+                if(override !== 'auto') { winner = override; }
+                else { winner = (sideA > sideB) ? 'player_b' : 'player_a'; }
+                Object.values(bets).forEach(b => { if(b.side === winner) { database.ref(`users/${b.phone}/balance`).transaction(bal => (bal || 0) + (b.amount * 1.5)); } });
+                alert(`Teen Patti Settled: ${winner.toUpperCase() === 'PLAYER_A' ? 'PLAYER A WINS' : 'PLAYER B WINS'}`);
+                database.ref('games/teenpatti/active_bets').remove();
+            });
+        }
+        function setTPManualOutcome(choice) { database.ref('games/teenpatti/manual_override').set(choice).then(() => alert(`Teen Patti state forced: ${choice.toUpperCase()}`)); }
+
+        // --- GAME 4 RUNTIMES: BALLOON POP ENGINE ---
+        function initBalloonRollEngine() { startBalloonInflationCycle(); }
+        function startBalloonInflationCycle() {
+            isBalloonInflating = true; currentBalloonMultiplier = 1.0;
+            document.getElementById('balloon-burst-overlay').classList.add('hidden');
+            document.getElementById('btn-balloon-action').className = "bg-amber-500 font-black px-6 rounded-xl text-slate-950 text-xs cursor-pointer";
+            document.getElementById('btn-balloon-action').innerText = "Cash Out Assets";
+            database.ref('games/balloon/manual_burst_point').once('value', snap => {
+                const override = parseFloat(snap.val());
+                const burstPointTarget = (!isNaN(override) && override > 1.0) ? override : (Math.random() * 2.2 + 1.1);
+                balloonTimer = setInterval(() => {
+                    if(currentBalloonMultiplier >= burstPointTarget) {
+                        clearInterval(balloonTimer); isBalloonInflating = false; activeBalloonBet = null;
+                        document.getElementById('balloon-burst-overlay').classList.remove('hidden');
+                        document.getElementById('btn-balloon-action').className = "bg-amber-500 text-slate-950 font-black px-6 rounded-xl text-xs cursor-pointer";
+                        document.getElementById('btn-balloon-action').innerText = "Stake Extraction";
+                        database.ref('games/balloon/manual_burst_point').set(null);
+                        setTimeout(startBalloonInflationCycle, 5000);
+                    } else { currentBalloonMultiplier += 0.1; document.getElementById('balloon-multiplier').innerText = currentBalloonMultiplier.toFixed(1) + "x"; }
+                }, 150);
+            });
+        }
+        function commitBalloonOverridePoint() {
+            const val = parseFloat(document.getElementById('adm-balloon-override').value); if(isNaN(val) || val <= 1.0) return;
+            database.ref('games/balloon/manual_burst_point').set(val).then(() => alert(`Balloon pop targeted at: ${val}x`));
+        }
+        function handleBalloonBet() {
+            const amt = parseFloat(document.getElementById('balloon-bet-amount').value);
+            if(isBalloonInflating && activeBalloonBet) {
+                const yields = activeBalloonBet.amount * currentBalloonMultiplier; updateUserBalance(yields);
+                alert(`Balloon Cashout! Returned ₹${yields.toFixed(2)}`); activeBalloonBet = null;
+                document.getElementById('btn-balloon-action').className = "bg-slate-800 text-slate-600 px-6 text-xs cursor-not-allowed";
+                document.getElementById('btn-balloon-action').innerText = "Extracted";
+            } else {
+                if(amt < 1 || amt > 1000 || isNaN(amt) || amt > currentBalance) return alert("Invalid parameters.");
+                updateUserBalance(-amt); activeBalloonBet = { amount: amt };
+            }
+        }
+
+        function updateUserBalance(delta) { database.ref(`users/${currentUser.phone}/balance`).transaction(b => (b || 0) + delta); }
+
+        // --- SUPPORT CHAT MODULE ATTACHMENTS INTERACTION ---
+        function uploadScreenshotProof() {
+            const input = document.getElementById('chat-file-input'); if(!input.files.length || !currentUser) return;
+            const ref = storage.ref(`receipts/${currentUser.phone}/${Date.now()}`);
+            ref.put(input.files[0]).then(snap => snap.ref.getDownloadURL()).then(url => {
+                database.ref(`chats/${currentUser.phone}`).push().set({ sender: currentUser.phone, msg: `[IMAGE_PROOF]: ${url}`, timestamp: Date.now() });
+            });
+        }
+        function sendChatMessage() {
+            const txt = document.getElementById('chat-input').value.trim(); if(!txt || !currentUser) return;
+            database.ref(`chats/${currentUser.phone}`).push().set({ sender: currentUser.phone, msg: txt, timestamp: Date.now() });
+            document.getElementById('chat-input').value = "";
+        }
+        function listenToChatMessages(phone) {
+            database.ref(`chats/${phone}`).on('value', snap => {
+                const box = document.getElementById('chat-messages'); box.innerHTML = "";
+                snap.forEach(c => {
+                    let d = c.val(); let isMe = d.sender === phone;
+                    let node = d.msg.startsWith('[IMAGE_PROOF]:') ? `<a href="${d.msg.split(': ')[1]}" target="_blank"><img src="${d.msg.split(': ')[1]}" class="w-28 h-28 object-cover rounded-xl mt-1 border border-cyan-400"></a>` : `<p>${d.msg}</p>`;
+                    box.innerHTML += `<div class="p-2 rounded-xl max-w-[85%] ${isMe ? 'bg-cyan-600 text-slate-950 ml-auto font-bold' : 'bg-slate-800 text-white'}">${node}</div>`;
+                });
+                box.scrollTop = box.scrollHeight;
+            });
+        }
+
+        // --- ADMINISTRATIVE ACCESS CONTROL CENTER CONFIG MODULE ---
+        function triggerAdminAccessCheck() {
+            const token = prompt("Enter Master Secure Control Key Credentials Password:");
+            if(token === "78764825500") { document.getElementById('admin-panel').classList.remove('hidden'); loadAdminPanelData(); }
+            else if (token !== null) alert("Clearance validation mapping failure.");
+        }
+        function closeAdminPanel() { document.getElementById('admin-panel').classList.add('hidden'); }
+        function setManualOutcome(choice) { database.ref('games/dragontiger/manual_override').set(choice).then(() => alert(`State Enforced: ${choice.toUpperCase()}`)); }
+
+        function loadAdminChatInterface() {
+            const phone = document.getElementById('adm-target-phone').value.trim(); if(!phone) return; selectedAdminChatPhone = phone;
+            database.ref(`chats/${phone}`).on('value', snap => {
+                const box = document.getElementById('adm-chat-box'); box.innerHTML = "";
+                snap.forEach(c => { let d = c.val(); box.innerHTML += `<p class="${d.sender === 'ADMIN' ? 'text-cyan-400' : 'text-white'}"><b>${d.sender}:</b> ${d.msg}</p>`; });
+                box.scrollTop = box.scrollHeight;
+            });
+        }
+        function sendAdminChatMessage() {
+            const txt = document.getElementById('adm-chat-input').value.trim(); if(!txt || !selectedAdminChatPhone) return;
+            database.ref(`chats/${selectedAdminChatPhone}`).push().set({ sender: "ADMIN", msg: txt, timestamp: Date.now() }).then(() => { document.getElementById('adm-chat-input').value = ""; });
+        }
+        function submitWithdrawal() {
+            const amt = parseFloat(document.getElementById('wd-amount').value); const bank = document.getElementById('wd-bank').value.trim(); const upi = document.getElementById('wd-upi').value.trim();
+            if(!amt || !bank || !upi || amt > currentBalance) return alert("Liquid asset verification failure.");
+            updateUserBalance(-amt); database.ref('withdrawals').push().set({ phone: currentUser.phone, amount: amt, bank, upi, status: 'pending' }).then(() => { alert("Withdrawal logged."); toggleModal('withdraw-modal'); });
+        }
+        function loadAdminPanelData() {
+            database.ref('users').on('value', snap => {
+                const tbody = document.getElementById('admin-users-table'); tbody.innerHTML = "";
+                snap.forEach(c => {
+                    let u = c.val(); tbody.innerHTML += `<tr class="border-b border-slate-900"><td class="p-2 font-mono text-yellow-500 font-bold">${u.phone}</td><td class="p-2 text-emerald-400 font-black">₹${(u.balance || 0).toFixed(2)}</td><td class="p-2 text-center"><button onclick="adminAdjustBalance('${u.phone}')" class="bg-cyan-400 text-slate-950 px-2 py-0.5 font-bold rounded text-[10px] cursor-pointer">Credit</button></td></tr>`;
+                });
+            });
+            database.ref('withdrawals').on('value', snap => {
+                const tbody = document.getElementById('admin-withdrawals-table'); tbody.innerHTML = "";
+                snap.forEach(c => {
+                    let w = c.val(); if(w.status === 'pending') {
+                        tbody.innerHTML += `<tr class="border-b border-slate-900 bg-red-950/10"><td class="p-2 font-mono">${w.phone}</td><td class="p-2 text-red-500 font-bold">₹${w.amount}</td><td class="p-2 text-[9px]">${w.bank}</td><td class="p-2 font-mono text-cyan-400">${w.upi}</td><td class="p-2 text-center"><button onclick="adminApproveWithdrawal('${c.key}')" class="bg-emerald-600 px-2 rounded font-bold text-white text-[9px] cursor-pointer">Approve</button></td></tr>`;
+                    }
+                });
+            });
+        }
+        function adminAdjustBalance(phone) { const val = parseFloat(prompt("Enter raw value parameters:")); if(!isNaN(val)) database.ref(`users/${phone}/balance`).transaction(c => (c || 0) + val); }
+        function adminApproveWithdrawal(key) { database.ref(`withdrawals/${key}/status`).set('completed').then(() => alert("Payout items completed.")); }
+    </script>
+</body>
+</html>
